@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { listenOnce, listenSupported, setVoiceMode, voiceModeOn } from '../lib/listen'
-import { isSpeaking, stopSpeaking } from '../lib/speech'
+import { isSpeaking, onSpeakStart, stopSpeaking } from '../lib/speech'
 import { matchYesNo } from '../lib/voiceMatch'
 import { useSettings } from '../state/settings'
 
 export const NOT_UNDERSTOOD = '잘 못 들었어요. 다시 말씀하시거나 버튼을 눌러 주세요.'
 const MIC_BLOCKED = '마이크를 쓸 수 없어요. 버튼을 눌러 주세요.'
 const UNAVAILABLE = '이 브라우저에서는 말로 대답할 수 없어요. 버튼을 눌러 주세요.'
+const NETWORK_TEMP = '인터넷 연결이 잠깐 끊겼어요. 다시 누르거나 버튼을 눌러 주세요.'
 const LISTENING = '듣고 있어요. 말씀해 주세요.'
+const WAITING_TTS = '안내를 읽고 있어요. 끝나면 바로 들을게요.'
 
 /** 듣기가 이보다 빨리 결과 없이 끝나면 "제대로 듣지 못한 것"으로 센다 */
 const QUICK_END_MS = 1000
+/** TTS 종료 대기 상한 (일부 브라우저에서 speaking이 멈추지 않는 상황 방어) */
+const MAX_TTS_WAIT_MS = 8000
 
 type VoiceAnswerProps = {
   /**
@@ -74,9 +78,13 @@ export function VoiceAnswer({ onHeard }: VoiceAnswerProps) {
       },
       onFail: (reason) => {
         stopRef.current = null
-        if (reason === 'denied' || reason === 'unavailable') {
+        if (reason === 'stopped') {
           setPhase('idle')
-          show(reason === 'denied' ? MIC_BLOCKED : UNAVAILABLE)
+          return
+        }
+        if (reason === 'denied' || reason === 'unavailable' || reason === 'network') {
+          setPhase('idle')
+          show(reason === 'denied' ? MIC_BLOCKED : reason === 'network' ? NETWORK_TEMP : UNAVAILABLE)
           return
         }
         // 아무 말이 없어 브라우저가 듣기를 끝낸 경우: 안내 없이 조용히 다시 듣는다.
@@ -96,8 +104,9 @@ export function VoiceAnswer({ onHeard }: VoiceAnswerProps) {
   /** 읽어 주는 소리가 마이크로 들어가 답으로 들리지 않게, 소리가 끝난 뒤에 듣는다 */
   function listenWhenQuiet() {
     setPhase('waiting')
+    const waitStartedAt = Date.now()
     const tick = () => {
-      if (isSpeaking()) {
+      if (isSpeaking() && Date.now() - waitStartedAt < MAX_TTS_WAIT_MS) {
         timerRef.current = window.setTimeout(tick, 250)
       } else {
         timerRef.current = undefined
@@ -110,7 +119,7 @@ export function VoiceAnswer({ onHeard }: VoiceAnswerProps) {
   }
 
   // 계속 듣기가 켜져 있으면 화면에 들어오자마자 듣는다.
-  // 탭이 가려지면 멈추고, 다시 보이면 이어서 듣는다. 화면을 떠나면 그만 듣는다.
+  // 탭이 가려지거나 안내 음성(TTS)이 새로 시작되면 잠시 멈췄다가 이어서 듣는다. 화면을 떠나면 그만 듣는다.
   useEffect(() => {
     if (voiceModeOn()) listenWhenQuiet()
     const onVisibility = () => {
@@ -118,8 +127,14 @@ export function VoiceAnswer({ onHeard }: VoiceAnswerProps) {
       if (!document.hidden && voiceModeOn()) listenWhenQuiet()
       else setPhase('idle')
     }
+    const offSpeak = onSpeakStart(() => {
+      if (!voiceModeOn()) return
+      cancel()
+      listenWhenQuiet()
+    })
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
+      offSpeak()
       document.removeEventListener('visibilitychange', onVisibility)
       cancel()
     }
@@ -147,7 +162,14 @@ export function VoiceAnswer({ onHeard }: VoiceAnswerProps) {
   }
 
   const active = phase !== 'idle'
-  const statusText = message ?? (phase === 'listening' ? LISTENING : null)
+  const statusText =
+    phase === 'listening'
+      ? message
+        ? `${message} ${LISTENING}`
+        : LISTENING
+      : phase === 'waiting'
+        ? (message ?? WAITING_TTS)
+        : message
 
   // 아래 고정 영역에 놓인다(ScreenLayout의 voice). 안내 문장은 버튼 위로 늘어나므로
   // 문장이 생기거나 길어져도 버튼 자리는 움직이지 않는다.
@@ -159,13 +181,19 @@ export function VoiceAnswer({ onHeard }: VoiceAnswerProps) {
       {supported && (
         <button
           type="button"
+          aria-pressed={active}
           onClick={active ? stop : start}
           className={
             'flex w-full min-h-button items-center justify-center gap-2 rounded-button px-5 py-3 ' +
-            'border-[3px] border-ink-muted bg-surface text-button font-semibold text-ink active:bg-canvas'
+            'border-[3px] text-button font-semibold ' +
+            (active
+              ? 'border-primary bg-primary text-surface active:bg-primary-pressed'
+              : 'border-ink-muted bg-surface text-ink active:bg-canvas')
           }
         >
-          {!active && (
+          {active ? (
+            <span aria-hidden="true" className="inline-block size-[0.65em] shrink-0 rounded-full bg-surface" />
+          ) : (
             <svg viewBox="0 0 24 24" className="size-[1.2em] shrink-0" aria-hidden="true" fill="currentColor">
               <path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm7-4a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21a1 1 0 1 0 2 0v-3.08A7 7 0 0 0 19 11Z" />
             </svg>

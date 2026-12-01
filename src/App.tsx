@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Guard } from './components/Guard'
 import { RewindHandler } from './hooks/useRewind'
 import { DoctorChoosePage, DoctorConfirmPage } from './pages/DoctorPages'
@@ -6,6 +7,8 @@ import { DonePage, FinalConfirmPage } from './pages/FinishPages'
 import { HospitalChoosePage, HospitalConfirmPage } from './pages/HospitalPages'
 import { IdentityBirthPage, IdentityNamePage, IdentityOtherPage } from './pages/IdentityPages'
 import { CancelBookingPage, MyBookingsPage } from './pages/MyBookingsPages'
+import { AgeOnboardingPage, ModeConfirmPage, WelcomePage } from './pages/OnboardingPages'
+import { StandardHomePage } from './pages/StandardHomePage'
 import { StartPage } from './pages/StartPage'
 import { TimeChangePage, TimeCheckPage, TimeSelectPage } from './pages/TimePages'
 import { VisitReasonPage } from './pages/VisitReasonPage'
@@ -33,22 +36,28 @@ const FLOW = [
 
 export function App() {
   return (
-    <SettingsProvider>
-      <BookingProvider>
-        <BrowserRouter>
-          <RewindHandler />
-          <Routes>
-            <Route path="/" element={<StartPage />} />
-            {FLOW.map(({ path, need, element }) => (
-              <Route key={path} path={path} element={<Guard need={need}>{element}</Guard>} />
-            ))}
-            <Route path="/done/:id" element={<DonePage />} />
-            <Route path="/my" element={<MyBookingsPage />} />
-            <Route path="/my/cancel/:id" element={<CancelBookingPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </BookingProvider>
-    </SettingsProvider>
+    <ErrorBoundary>
+      <SettingsProvider>
+        <BookingProvider>
+          <BrowserRouter>
+            <RewindHandler />
+            <Routes>
+              <Route path="/" element={<StartPage />} />
+              <Route path="/welcome" element={<WelcomePage />} />
+              <Route path="/onboarding/age" element={<AgeOnboardingPage />} />
+              <Route path="/mode-confirm" element={<ModeConfirmPage />} />
+              <Route path="/standard" element={<StandardHomePage />} />
+              {FLOW.map(({ path, need, element }) => (
+                <Route key={path} path={path} element={<Guard need={need}>{element}</Guard>} />
+              ))}
+              <Route path="/done/:id" element={<DonePage />} />
+              <Route path="/my" element={<MyBookingsPage />} />
+              <Route path="/my/cancel/:id" element={<CancelBookingPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </BookingProvider>
+      </SettingsProvider>
+    </ErrorBoundary>
   )
 }

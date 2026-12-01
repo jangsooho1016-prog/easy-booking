@@ -41,14 +41,21 @@ export function MyBookingsPage() {
   return (
     <ScreenLayout question={question} help={help} onBack={goBack}>
       <div className="flex flex-col gap-8">
-        {list.map((b) => (
-          <section key={b.id} aria-label={`${bookingName(b.slot, b.hospitalId)} 예약`} className="flex flex-col gap-4">
-            <BookingDetails {...b} />
-            <BigButton variant="danger" onClick={() => navigate(`/my/cancel/${b.id}`)}>
-              예약 취소하기
-            </BigButton>
-          </section>
-        ))}
+        {list.map((b) => {
+          const label = bookingName(b.slot, b.hospitalId)
+          return (
+            <section key={b.id} aria-label={`${label} 예약`} className="flex flex-col gap-4">
+              <BookingDetails {...b} />
+              <BigButton
+                variant="danger"
+                aria-label={`${label} 예약 취소하기`}
+                onClick={() => navigate(`/my/cancel/${b.id}`)}
+              >
+                예약 취소하기
+              </BigButton>
+            </section>
+          )
+        })}
         <ButtonStack>
           <BigButton variant={list.length ? 'secondary' : 'primary'} onClick={() => navigate('/')}>
             처음으로

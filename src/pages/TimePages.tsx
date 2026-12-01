@@ -8,12 +8,12 @@ import { findDoctor, findHospital } from '../data'
 import { useGoBack } from '../hooks/useGoBack'
 import { openSlots } from '../lib/schedule'
 import {
+  arriveByDate,
   dayInfo,
   formatSlotTime,
   formatSlotWithDay,
   isMorning,
   now,
-  parseSlot,
   slotParts,
   withEunNeun,
   withRo,
@@ -30,13 +30,33 @@ const PAGE_SIZE = 6
  * [예약 가능한 시간 더 보기]는 주소의 ?page를 바꾸므로 뒤로 가기로 앞 시간으로 돌아올 수 있다.
  */
 export function TimeSelectPage() {
-  const { draft, dispatch } = useBooking()
+  const { draft, bookings, dispatch } = useBooking()
   const navigate = useNavigate()
   const goBack = useGoBack('/doctor')
   const [params, setParams] = useSearchParams()
-  const day = dayInfo()
+  const at = now()
+  const day = dayInfo(at)
   const doctor = findDoctor(draft.doctorId)!
-  const slots = openSlots(doctor)
+  const slots = openSlots(doctor, at, bookings)
+
+  // 해당 선생님의 예약 가능한 시간이 하나도 남지 않았을 때 빈 화면 대신 안내와 대안을 보여 준다
+  if (slots.length === 0) {
+    return (
+      <ScreenLayout
+        stage={2}
+        question={`${doctor.name} 선생님은 ${day.word} 남은 예약 시간이 없어요.`}
+        help="다른 선생님이나 다른 병원을 골라 주세요."
+        onBack={goBack}
+      >
+        <ButtonStack>
+          <BigButton onClick={() => navigate('/doctor/choose')}>다른 선생님 고르기</BigButton>
+          <BigButton variant="secondary" onClick={() => navigate('/hospital/choose')}>
+            다른 병원 고르기
+          </BigButton>
+        </ButtonStack>
+      </ScreenLayout>
+    )
+  }
 
   const pageCount = Math.max(1, Math.ceil(slots.length / PAGE_SIZE))
   // 주소에 쪽이 없으면, 이미 고른 시간이 있는 쪽을 먼저 보여 준다 (FR-25)
@@ -53,19 +73,21 @@ export function TimeSelectPage() {
   const choose = (slot: Slot) => {
     const action = { type: 'slot', slot } as const
     dispatch(action)
-    navigate(nextRoute(reduce(draft, action), '/time/check'))
+    navigate(nextRoute(reduce(draft, action), '/time/check', bookings))
   }
 
   const goPage = (n: number) => setParams({ page: String(n) })
 
-  // 전에 고른 시간을 더는 쓸 수 없으면(시간이 지났거나, 선생님을 바꿨는데 그 시간이 찼으면)
+  // 전에 고른 시간을 더는 쓸 수 없으면(시간이 지났거나, 이미 예약했거나, 선생님을 바꿨는데 그 시간이 찼으면)
   // 말없이 사라지게 하지 않고 이유를 알려 준다 (원칙 4)
   let help = `${day.word}, ${day.label}에 ${doctor.name} 선생님께 예약할 수 있는 시간이에요.`
   if (draft.slot && !slots.includes(draft.slot)) {
-    const before = withEunNeun(formatSlotWithDay(draft.slot))
-    help =
-      parseSlot(draft.slot).date.getTime() <= now().getTime()
-        ? `고르셨던 ${before} 이미 지났어요. 다른 시간을 골라 주세요.`
+    const before = withEunNeun(formatSlotWithDay(draft.slot, at))
+    const alreadyBooked = bookings.some((b) => b.slot === draft.slot)
+    help = alreadyBooked
+      ? `고르셨던 ${before} 이미 다른 예약이 있어요. 다른 시간을 골라 주세요.`
+      : arriveByDate(draft.slot).getTime() <= at.getTime()
+        ? `고르셨던 ${before} 예약 가능한 시간이 지났어요. 다른 시간을 골라 주세요.`
         : `고르셨던 ${before} ${doctor.name} 선생님 예약이 다 찼어요. 다른 시간을 골라 주세요.`
   }
 
@@ -112,12 +134,12 @@ export function TimeSelectPage() {
           <ButtonStack label="시간 더 보기">
             {page < pageCount && (
               <BigButton variant="secondary" onClick={() => goPage(page + 1)}>
-                예약 가능한 시간 더 보기
+                예약 가능한 시간 더 보기 ({page}/{pageCount})
               </BigButton>
             )}
             {page > 1 && (
               <BigButton variant="secondary" onClick={() => goPage(page - 1)}>
-                앞의 시간 다시 보기
+                앞의 시간 다시 보기 ({page}/{pageCount})
               </BigButton>
             )}
           </ButtonStack>

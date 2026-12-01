@@ -9,6 +9,15 @@ import { historyIndex } from '../lib/history'
  * 그래서 이 앱의 첫 기록까지 되돌아간 다음 새로 쌓는다.
  */
 let pending: ((navigate: NavigateFunction) => void) | null = null
+let pendingTimer: number | undefined
+
+function clearPending() {
+  pending = null
+  if (pendingTimer !== undefined) {
+    window.clearTimeout(pendingTimer)
+    pendingTimer = undefined
+  }
+}
 
 export function useRewind() {
   const navigate = useNavigate()
@@ -16,7 +25,14 @@ export function useRewind() {
     (then: (navigate: NavigateFunction) => void) => {
       const idx = historyIndex()
       if (idx > 0) {
+        clearPending()
         pending = then
+        // 브라우저 기록이 잘려 idx===0에 도달하지 못할 때 콜백이 누수되지 않도록 안전장치를 둔다
+        pendingTimer = window.setTimeout(() => {
+          const fallback = pending
+          clearPending()
+          fallback?.(navigate)
+        }, 500)
         navigate(-idx)
       } else {
         then(navigate)
@@ -33,7 +49,7 @@ export function RewindHandler() {
   useEffect(() => {
     if (pending && historyIndex() === 0) {
       const then = pending
-      pending = null
+      clearPending()
       then(navigate)
     }
   }, [location, navigate])

@@ -84,7 +84,7 @@ export function ScreenTools() {
           className="mt-3 rounded-button border-[3px] border-primary bg-surface p-4"
         >
           <p className="mb-3 text-body font-bold text-ink">글씨 크기를 골라 주세요.</p>
-          <ButtonStack label="글씨 크기">
+          <ButtonStack label="글씨 크기" instant>
             {FONT_SCALES.map((s) => (
               <BigButton
                 key={s.value}

@@ -23,10 +23,12 @@ function recognitionClass(): (new () => Recognition) | undefined {
 
 /**
  * 음성 인식이 있다고 알려 주지만 실제로는 동작하지 않는 브라우저가 있다
- * (인식 서버에 연결하지 못해 누르자마자 network 오류로 끝난다).
- * 한 번 그렇게 끝나면 이 브라우저는 지원하지 않는 것으로 보고 버튼을 숨긴다.
+ * (인식 서버에 연결하지 못해 첫 시도에서 누르자마자 network 오류로 끝난다).
+ * 한 번도 성공하지 못한 상태에서 즉시 실패하면 이 브라우저는 지원하지 않는 것으로 보고 버튼을 숨긴다.
+ * 반면 이미 동작한 뒤 잠깐 끊긴 network 오류는 일시적 연결 문제로 안내해 다시 시도할 수 있게 둔다.
  */
 let broken = false
+let hasEverWorked = false
 
 export const listenSupported = () => !broken && !!recognitionClass()
 
@@ -45,14 +47,16 @@ export const setVoiceMode = (on: boolean) => {
 /**
  * denied = 마이크를 쓸 수 없음
  * unavailable = 이 브라우저에서는 음성 인식을 쓸 수 없음
+ * network = 일시적인 인터넷 연결 끊김 (다시 시도 가능)
  * unheard = 아무 말도 알아듣지 못함
  * stopped = 브라우저가 듣기를 그만둠 (안내할 것 없음)
  */
-export type ListenFailure = 'denied' | 'unavailable' | 'unheard' | 'stopped'
+export type ListenFailure = 'denied' | 'unavailable' | 'network' | 'unheard' | 'stopped'
 
-function failureOf(error: string): ListenFailure {
+function failureOf(error: string, elapsedMs: number): ListenFailure {
   if (error === 'not-allowed' || error === 'audio-capture') return 'denied'
-  if (error === 'network' || error === 'service-not-allowed' || error === 'language-not-supported') return 'unavailable'
+  if (error === 'service-not-allowed' || error === 'language-not-supported') return 'unavailable'
+  if (error === 'network') return !hasEverWorked && elapsedMs < 1500 ? 'unavailable' : 'network'
   if (error === 'aborted') return 'stopped'
   return 'unheard'
 }
@@ -67,11 +71,12 @@ type ListenHandlers = {
 export function listenOnce({ onHeard, onFail }: ListenHandlers): () => void {
   const Rec = recognitionClass()
   if (!Rec) {
-    onFail('denied')
+    onFail('unavailable')
     return () => {}
   }
 
   let finished = false
+  const startedAt = Date.now()
   const finish = (report: () => void) => {
     if (finished) return
     finished = true
@@ -84,15 +89,16 @@ export function listenOnce({ onHeard, onFail }: ListenHandlers): () => void {
   rec.interimResults = false
   rec.maxAlternatives = 3
   rec.onresult = (event) => {
+    hasEverWorked = true
     const texts = Array.from(event.results[0] ?? [])
       .map((alt) => alt.transcript.trim())
       .filter(Boolean)
     finish(() => (texts.length > 0 ? onHeard(texts) : onFail('unheard')))
   }
   rec.onerror = (event) => {
-    const reason = failureOf(event.error)
+    const reason = failureOf(event.error, Date.now() - startedAt)
     if (reason === 'unavailable') broken = true
-    if (reason === 'unavailable' || reason === 'denied') voiceMode = false
+    if (reason === 'unavailable' || reason === 'denied' || reason === 'network') voiceMode = false
     finish(() => onFail(reason))
   }
   rec.onend = () => finish(() => onFail('unheard'))

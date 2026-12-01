@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { useRewind } from '../hooks/useRewind'
+import { now } from '../lib/time'
 import { firstMissing, saveDraftRoute, useBooking, type Level } from '../state/booking'
 import { ResumePrompt } from './ResumePrompt'
 
@@ -12,28 +13,41 @@ import { ResumePrompt } from './ResumePrompt'
  * 3. 지금 화면 주소를 저장해 두어 다음에 이어서 할 곳으로 쓴다.
  */
 export function Guard({ need, children }: { need: Level; children: ReactNode }) {
-  const { draft, dispatch, resumePending, setResumePending } = useBooking()
+  const { draft, bookings, completing, dispatch, resumePending, setResumePending } = useBooking()
   const location = useLocation()
   const rewind = useRewind()
-  const missing = firstMissing(draft, need)
-  const showing = !resumePending && !missing
+  const [rewinding, setRewinding] = useState(false)
+  const missing = firstMissing(draft, need, now(), bookings)
+  const showing = !resumePending && !rewinding && !completing && !missing
 
   useEffect(() => {
     if (showing) saveDraftRoute(location.pathname + location.search)
   }, [showing, location.pathname, location.search])
 
+  if (rewinding || completing) return null
+
   if (resumePending && draft.started) {
     return (
       <ResumePrompt
         draft={draft}
+        booked={bookings}
         onContinue={() => setResumePending(false)}
         onRestart={() => {
-          setResumePending(false)
-          dispatch({ type: 'start' })
-          // 지난 흐름의 기록을 되감고 시작 → 병원 확인 순서로 새로 쌓는다
+          setRewinding(true)
+          // 기록을 되감은 뒤에 상태를 새로 시작해 중간 화면 깜빡임·음성 겹침을 막는다
           rewind((navigate) => {
+            setResumePending(false)
+            dispatch({ type: 'start' })
             navigate('/', { replace: true })
             navigate('/hospital')
+          })
+        }}
+        onDiscard={() => {
+          setRewinding(true)
+          rewind((navigate) => {
+            setResumePending(false)
+            dispatch({ type: 'reset' })
+            navigate('/', { replace: true })
           })
         }}
       />

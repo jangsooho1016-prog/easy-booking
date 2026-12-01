@@ -14,10 +14,19 @@ function pickVoice() {
   koreanVoice = voices.find((v) => v.lang === 'ko-KR') ?? voices.find((v) => v.lang.startsWith('ko')) ?? null
 }
 
+const speakListeners = new Set<() => void>()
+
+/** 화면 읽어 주기가 새로 시작될 때 알림을 받는다 (활성 마이크를 잠시 멈추기 위해) */
+export function onSpeakStart(listener: () => void): () => void {
+  speakListeners.add(listener)
+  return () => speakListeners.delete(listener)
+}
+
 if (speechSupported()) {
   pickVoice()
   // 목소리 목록은 늦게 도착하는 브라우저가 많다
   window.speechSynthesis.addEventListener?.('voiceschanged', pickVoice)
+  window.addEventListener('pagehide', () => window.speechSynthesis.cancel())
 }
 
 /** 읽던 것을 멈추고 새 문장을 읽는다 */
@@ -25,6 +34,7 @@ export function speak(text: string) {
   if (!speechSupported()) return
   const clean = text.replace(/\s+/g, ' ').trim()
   if (!clean) return
+  for (const listener of speakListeners) listener()
   const synth = window.speechSynthesis
   synth.cancel()
   const utterance = new SpeechSynthesisUtterance(clean)

@@ -10,7 +10,7 @@ import { nextRoute, reduce, useBooking } from '../state/booking'
 
 /** 병원 확인 (FR-04): 기억하게 하지 않고 지난번 병원을 먼저 제안한다 */
 export function HospitalConfirmPage() {
-  const { draft, dispatch } = useBooking()
+  const { draft, bookings, dispatch } = useBooking()
   const navigate = useNavigate()
   const goBack = useGoBack('/')
   const last = findHospital(USER.lastHospitalId)!
@@ -18,7 +18,7 @@ export function HospitalConfirmPage() {
   const chooseLast = () => {
     const action = { type: 'hospital', id: last.id } as const
     dispatch(action)
-    navigate(nextRoute(reduce(draft, action), '/doctor'))
+    navigate(nextRoute(reduce(draft, action), '/doctor', bookings))
   }
 
   return (
@@ -47,14 +47,14 @@ export function HospitalConfirmPage() {
 
 /** 다른 병원 고르기 (FR-05): 검색창·지도 없이 큰 카드 3개 */
 export function HospitalChoosePage() {
-  const { draft, dispatch } = useBooking()
+  const { draft, bookings, dispatch } = useBooking()
   const navigate = useNavigate()
   const goBack = useGoBack('/hospital')
 
   const choose = (id: string) => {
     const action = { type: 'hospital', id } as const
     dispatch(action)
-    navigate(nextRoute(reduce(draft, action), '/doctor'))
+    navigate(nextRoute(reduce(draft, action), '/doctor', bookings))
   }
 
   return (

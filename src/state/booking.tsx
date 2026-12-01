@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
-import { findDoctor, USER, type VisitReasonId } from '../data'
+import { findDoctor, findHospital, USER, VISIT_REASONS, type VisitReasonId } from '../data'
+import { setVoiceMode } from '../lib/listen'
 import { beginMeasure, finishMeasure } from '../lib/measure'
-import { isSlotOpen } from '../lib/schedule'
+import { isSlotOpen, type BookedSlotRef } from '../lib/schedule'
 import { load, remove, save } from '../lib/storage'
-import { now, parseSlot, type Slot } from '../lib/time'
+import { isValidSlot, now, parseSlot, type Slot } from '../lib/time'
 
 /* ───────────── 진행 중인 예약 ───────────── */
 
@@ -99,12 +100,17 @@ export type Level = (typeof LEVEL)[keyof typeof LEVEL]
  * 아직 고르지 않은 첫 단계의 경로. upTo 수준까지만 확인한다.
  * 다 골라져 있으면 null.
  */
-export function firstMissing(draft: Draft, upTo: Level = LEVEL.reason, at: Date = now()): string | null {
+export function firstMissing(
+  draft: Draft,
+  upTo: Level = LEVEL.reason,
+  at: Date = now(),
+  booked: readonly BookedSlotRef[] = [],
+): string | null {
   if (!draft.started) return '/'
   if (upTo >= LEVEL.hospital && !draft.hospitalId) return '/hospital'
   const doctor = findDoctor(draft.doctorId)
   if (upTo >= LEVEL.doctor && (!doctor || doctor.hospitalId !== draft.hospitalId)) return '/doctor'
-  if (upTo >= LEVEL.slot && (!doctor || !isSlotOpen(doctor, draft.slot, at))) return '/time'
+  if (upTo >= LEVEL.slot && (!doctor || !isSlotOpen(doctor, draft.slot, at, booked))) return '/time'
   if (upTo >= LEVEL.name && !draft.nameConfirmed) return '/identity'
   if (upTo >= LEVEL.birth && (!draft.birthVerified || draft.birthDigits !== USER.birth)) return '/identity/birth'
   if (upTo >= LEVEL.reason && !draft.visitReason) return '/visit-reason'
@@ -116,9 +122,9 @@ export function firstMissing(draft: Draft, upTo: Level = LEVEL.reason, at: Date 
  * 평소에는 흐름의 다음 화면으로, [다시 고를게요]로 바꾸는 중이면
  * 아직 비어 있는 단계(없으면 되읽기 화면)로 바로 간다.
  */
-export function nextRoute(after: Draft, normalNext: string) {
+export function nextRoute(after: Draft, normalNext: string, booked: readonly BookedSlotRef[] = []) {
   if (!after.editing) return normalNext
-  return firstMissing(after, LEVEL.slot) ?? '/time/check'
+  return firstMissing(after, LEVEL.slot, now(), booked) ?? '/time/check'
 }
 
 /* ───────────── 완료된 예약 ───────────── */
@@ -135,10 +141,16 @@ export type Booking = {
 
 const BOOKINGS_KEY = 'bookings'
 
+const VALID_REASONS = new Set<string>(['skip', ...VISIT_REASONS.map((r) => r.id)])
+
+function isValidVisitReason(value: unknown): value is VisitReasonId {
+  return typeof value === 'string' && VALID_REASONS.has(value)
+}
+
 /** 아직 지나지 않은 예약만, 빠른 순서로 (내 예약, 시작 화면의 [내 예약 보기]) */
 export function upcomingBookings(bookings: Booking[], at: Date = now()) {
   return bookings
-    .filter((b) => parseSlot(b.slot).date.getTime() >= at.getTime())
+    .filter((b) => isValidSlot(b.slot) && parseSlot(b.slot).date.getTime() >= at.getTime())
     .sort((a, b) => a.slot.localeCompare(b.slot))
 }
 
@@ -147,13 +159,61 @@ export function upcomingBookings(bookings: Booking[], at: Date = now()) {
 const DRAFT_KEY = 'draft'
 const ROUTE_KEY = 'draft-route'
 
-/** 저장된 진행 내용을 읽는다. 모양이 이상하면 버린다 */
+/** 저장된 진행 내용을 검증해 읽는다. 모양이 이상한 필드는 안전하게 비운다 */
+export function sanitizeDraft(raw: unknown): Draft {
+  if (!raw || typeof raw !== 'object') return EMPTY_DRAFT
+  const src = raw as Partial<Draft>
+  if (src.started !== true) return EMPTY_DRAFT
+
+  const hospital = typeof src.hospitalId === 'string' ? findHospital(src.hospitalId) : undefined
+  const doctor = typeof src.doctorId === 'string' ? findDoctor(src.doctorId) : undefined
+  const validDoctor = hospital && doctor && doctor.hospitalId === hospital.id ? doctor : undefined
+
+  return {
+    started: true,
+    hospitalId: hospital ? hospital.id : null,
+    doctorId: validDoctor ? validDoctor.id : null,
+    doctorMode: validDoctor && (src.doctorMode === 'fastest' || src.doctorMode === 'picked') ? src.doctorMode : null,
+    slot: isValidSlot(src.slot) ? src.slot : null,
+    nameConfirmed: src.nameConfirmed === true,
+    birthDigits: typeof src.birthDigits === 'string' && /^\d{0,6}$/.test(src.birthDigits) ? src.birthDigits : '',
+    birthVerified: src.birthVerified === true,
+    visitReason: isValidVisitReason(src.visitReason) ? src.visitReason : null,
+    editing: src.editing === true,
+  }
+}
+
+export function sanitizeBookings(raw: unknown): Booking[] {
+  if (!Array.isArray(raw)) return []
+  return raw.filter((item): item is Booking => {
+    if (!item || typeof item !== 'object') return false
+    const b = item as Partial<Booking>
+    return (
+      typeof b.id === 'string' &&
+      b.id.length > 0 &&
+      typeof b.hospitalId === 'string' &&
+      !!findHospital(b.hospitalId) &&
+      typeof b.doctorId === 'string' &&
+      !!findDoctor(b.doctorId) &&
+      isValidSlot(b.slot) &&
+      typeof b.patientName === 'string' &&
+      b.patientName.length > 0 &&
+      (b.visitReason === null || b.visitReason === undefined || isValidVisitReason(b.visitReason))
+    )
+  })
+}
+
 function loadDraft(): Draft {
-  const raw = load<Partial<Draft> | null>(DRAFT_KEY, null)
-  if (!raw || typeof raw !== 'object' || raw.started !== true) return EMPTY_DRAFT
-  const draft = { ...EMPTY_DRAFT, ...raw }
-  if (typeof draft.birthDigits !== 'string' || !/^\d{0,6}$/.test(draft.birthDigits)) draft.birthDigits = ''
-  return draft
+  return sanitizeDraft(load<unknown>(DRAFT_KEY, null))
+}
+
+function loadBookings(): Booking[] {
+  return sanitizeBookings(load<unknown>(BOOKINGS_KEY, []))
+}
+
+function makeBookingId() {
+  const rand = Math.random().toString(36).slice(2, 6)
+  return `${Date.now().toString(36)}-${rand}`
 }
 
 function persistDraft(draft: Draft) {
@@ -177,6 +237,8 @@ type BookingContextValue = {
   bookings: Booking[]
   /** 진행 중인 예약을 완료된 예약으로 저장한다 (FR-23). 진행 내용은 완료 화면이 비운다 */
   completeBooking: () => Booking | null
+  /** 방금 예약을 저장하고 /done/:id로 넘어가는 중인지 (Guard가 새 예약을 중복으로 오인해 /time으로 돌리지 않게 한다) */
+  completing: boolean
   /**
    * 저장된 진행 내용이 있어 "이어서 할까요?"를 먼저 물어야 하는지 (FR-03).
    * 앱을 새로 열었거나 새로고침했을 때, 또는 [나갈게요]로 나갔을 때 true.
@@ -197,11 +259,21 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState<Draft>(initial)
   const draftRef = useRef(initial)
   const [resumePending, setResumePending] = useState(initial.started)
-  const [bookings, setBookings] = useState<Booking[]>(() => load<Booking[]>(BOOKINGS_KEY, []))
+  const [initialBookings] = useState(loadBookings)
+  const [bookings, setBookings] = useState<Booking[]>(initialBookings)
+  const bookingsRef = useRef<Booking[]>(initialBookings)
+  const [completing, setCompleting] = useState(false)
 
   // 고르거나 누를 때마다 그 자리에서 바로 저장한다 (화면을 그리기 전에)
   const dispatch = useCallback((action: Action) => {
-    if (action.type === 'start') beginMeasure() // 측정 모드 (FR-34)
+    if (action.type === 'start') {
+      setCompleting(false)
+      setVoiceMode(false) // 이전 예약에서 켠 계속 듣기가 새 예약에 남지 않게
+      beginMeasure() // 측정 모드 (FR-34)
+    } else if (action.type === 'reset') {
+      setCompleting(false)
+      setVoiceMode(false)
+    }
     const next = reduce(draftRef.current, action)
     if (next === draftRef.current) return
     draftRef.current = next
@@ -210,31 +282,35 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const completeBooking = useCallback(() => {
-    if (firstMissing(draft) !== null) return null
+    const currentDraft = draftRef.current
+    const currentBookings = bookingsRef.current
+    const at = now()
+    if (firstMissing(currentDraft, LEVEL.reason, at, currentBookings) !== null) return null
     const booking: Booking = {
-      id: Date.now().toString(36),
-      hospitalId: draft.hospitalId!,
-      doctorId: draft.doctorId!,
-      slot: draft.slot!,
+      id: makeBookingId(),
+      hospitalId: currentDraft.hospitalId!,
+      doctorId: currentDraft.doctorId!,
+      slot: currentDraft.slot!,
       patientName: USER.name,
-      visitReason: draft.visitReason === 'skip' ? null : draft.visitReason,
-      createdAt: now().toISOString(),
+      visitReason: currentDraft.visitReason === 'skip' ? null : currentDraft.visitReason,
+      createdAt: at.toISOString(),
     }
-    const next = [...bookings, booking]
-    setBookings(next)
+    const next = [...currentBookings, booking]
+    bookingsRef.current = next
     save(BOOKINGS_KEY, next)
+    setCompleting(true)
+    setBookings(next)
     finishMeasure(booking.id)
     // 진행 내용은 완료 화면에 도착한 뒤 비운다. 여기서 비우면 지금 화면의 Guard가
     // 먼저 반응해 시작 화면으로 보낼 수 있다.
     return booking
-  }, [draft, bookings])
+  }, [])
 
   const cancelBooking = useCallback((id: string) => {
-    setBookings((prev) => {
-      const next = prev.filter((b) => b.id !== id)
-      save(BOOKINGS_KEY, next)
-      return next
-    })
+    const next = bookingsRef.current.filter((b) => b.id !== id)
+    bookingsRef.current = next
+    save(BOOKINGS_KEY, next)
+    setBookings(next)
   }, [])
 
   const [notice, setNotice] = useState<string | null>(null)
@@ -245,13 +321,14 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       dispatch,
       bookings,
       completeBooking,
+      completing,
       resumePending,
       setResumePending,
       cancelBooking,
       notice,
       setNotice,
     }),
-    [draft, dispatch, bookings, completeBooking, resumePending, cancelBooking, notice],
+    [draft, dispatch, bookings, completeBooking, completing, resumePending, cancelBooking, notice],
   )
   return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>
 }

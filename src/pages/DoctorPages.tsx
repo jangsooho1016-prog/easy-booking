@@ -7,16 +7,17 @@ import { VoiceYesNo } from '../components/VoiceAnswer'
 import { doctorsOf } from '../data'
 import { useGoBack } from '../hooks/useGoBack'
 import { fastestDoctor, openSlots } from '../lib/schedule'
-import { dayInfo, formatSlotTime } from '../lib/time'
+import { dayInfo, formatSlotTime, now } from '../lib/time'
 import { nextRoute, reduce, useBooking } from '../state/booking'
 
 /** 선생님 확인 (FR-06): 가장 빨리 볼 수 있는 선생님을 먼저 제안한다 */
 export function DoctorConfirmPage() {
-  const { draft, dispatch } = useBooking()
+  const { draft, bookings, dispatch } = useBooking()
   const navigate = useNavigate()
   const goBack = useGoBack('/hospital')
-  const day = dayInfo()
-  const fastest = fastestDoctor(draft.hospitalId!)
+  const at = now()
+  const day = dayInfo(at)
+  const fastest = fastestDoctor(draft.hospitalId!, at, bookings)
 
   if (!fastest) {
     return (
@@ -36,7 +37,7 @@ export function DoctorConfirmPage() {
   const chooseFastest = () => {
     const action = { type: 'doctor', id: fastest.doctor.id, mode: 'fastest' } as const
     dispatch(action)
-    navigate(nextRoute(reduce(draft, action), '/time'))
+    navigate(nextRoute(reduce(draft, action), '/time', bookings))
   }
 
   return (
@@ -65,22 +66,23 @@ export function DoctorConfirmPage() {
 
 /** 선생님 고르기 (FR-07): 이니셜 아바타, 이름, 가장 빠른 진료 시간 */
 export function DoctorChoosePage() {
-  const { draft, dispatch } = useBooking()
+  const { draft, bookings, dispatch } = useBooking()
   const navigate = useNavigate()
   const goBack = useGoBack('/doctor')
-  const day = dayInfo()
+  const at = now()
+  const day = dayInfo(at)
 
   const choose = (id: string) => {
     const action = { type: 'doctor', id, mode: 'picked' } as const
     dispatch(action)
-    navigate(nextRoute(reduce(draft, action), '/time'))
+    navigate(nextRoute(reduce(draft, action), '/time', bookings))
   }
 
   return (
     <ScreenLayout stage={1} question="어느 선생님께 진료받을까요?" help="선생님을 한 분 눌러 주세요." onBack={goBack}>
       <ButtonStack label="선생님 목록">
         {doctorsOf(draft.hospitalId!).map((doctor) => {
-          const first = openSlots(doctor)[0]
+          const first = openSlots(doctor, at, bookings)[0]
           return (
             <BigButton
               key={doctor.id}

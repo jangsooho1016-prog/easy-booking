@@ -17,9 +17,11 @@ export function BookingDetails({
 }) {
   const parts = slotParts(slot)
   const reason = visitReasonLabel(visitReason)
+  const hospital = findHospital(hospitalId)
+  const doctor = findDoctor(doctorId)
   const rows = [
-    ['병원', findHospital(hospitalId)?.name],
-    ['선생님', `${findDoctor(doctorId)?.name} 선생님`],
+    ['병원', hospital?.name ?? '병원 정보 없음'],
+    ['선생님', doctor ? `${doctor.name} 선생님` : '담당 선생님'],
     ['날짜와 시간', `${parts.word ? `${parts.word}, ` : ''}${parts.date} ${parts.time}`],
     ['예약하시는 분', `${patientName} 님`],
     ...(reason ? [['방문 이유', reason]] : []),

@@ -1,8 +1,8 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 type Variant = 'primary' | 'secondary' | 'danger'
 
-type BigButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
+type BigButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   /** primary = 채운 색(주 버튼), secondary = 테두리(보조 버튼), danger = 되돌리기 어려운 행동 */
   variant?: Variant
   /** 버튼의 주 문구. 행동의 결과가 드러나게 쓴다 (예: "맞아요", "다시 고를게요") */
@@ -18,7 +18,7 @@ type BigButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> 
 const base =
   'relative flex w-full min-h-button flex-col justify-center rounded-button px-5 py-3 ' +
   'text-button font-semibold transition-[background-color,transform] duration-100 ' +
-  'active:translate-y-px disabled:cursor-not-allowed'
+  'active:translate-y-px disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas/70 disabled:text-ink-muted disabled:active:translate-y-0'
 
 const variants: Record<Variant, string> = {
   primary: 'bg-primary text-surface active:bg-primary-pressed',

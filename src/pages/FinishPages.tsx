@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { BigButton } from '../components/BigButton'
 import { ButtonStack } from '../components/ButtonStack'
@@ -7,18 +7,32 @@ import { BookingDetails } from '../components/BookingDetails'
 import { USER } from '../data'
 import { useGoBack } from '../hooks/useGoBack'
 import { measureResult } from '../lib/measure'
-import { dayWordOf, formatArriveBy } from '../lib/time'
-import { useBooking } from '../state/booking'
+import { arriveByDate, dayWordOf, formatArriveBy, now } from '../lib/time'
+import { firstMissing, LEVEL, useBooking } from '../state/booking'
 
 /** 최종 확인 (FR-21) */
 export function FinalConfirmPage() {
-  const { draft, completeBooking } = useBooking()
+  const { draft, bookings, completeBooking } = useBooking()
   const navigate = useNavigate()
   const goBack = useGoBack('/visit-reason')
+  const submittingRef = useRef(false)
+  const [submitting, setSubmitting] = useState(false)
 
   const book = () => {
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setSubmitting(true)
+
     const booking = completeBooking()
-    if (booking) navigate(`/done/${booking.id}`, { replace: true })
+    if (booking) {
+      navigate(`/done/${booking.id}`, { replace: true })
+      return
+    }
+    // 읽는 사이에 예약 시각이 지났거나 다른 예약과 겹친 경우: 무반응으로 두지 않고 해당 단계로 안내한다
+    submittingRef.current = false
+    setSubmitting(false)
+    const missing = firstMissing(draft, LEVEL.reason, now(), bookings)
+    navigate(missing ?? '/time', { replace: true })
   }
 
   return (
@@ -31,7 +45,9 @@ export function FinalConfirmPage() {
         visitReason={draft.visitReason}
       />
       <div className="mt-8">
-        <BigButton onClick={book}>예약하기</BigButton>
+        <BigButton disabled={submitting} onClick={book}>
+          예약하기
+        </BigButton>
       </div>
     </ScreenLayout>
   )
@@ -51,6 +67,8 @@ export function DonePage() {
 
   if (!booking) return <Navigate to="/" replace />
   const measured = measureResult(booking.id)
+  const at = now()
+  const arriveAlreadyPassed = arriveByDate(booking.slot).getTime() <= at.getTime()
 
   return (
     <ScreenLayout
@@ -69,7 +87,9 @@ export function DonePage() {
       }
     >
       <p className="mb-6 text-button font-bold text-primary">
-        {dayWordOf(booking.slot)} {formatArriveBy(booking.slot)}까지 병원에 오시면 됩니다.
+        {arriveAlreadyPassed
+          ? '진료 시간이 곧 시작돼요. 지금 바로 병원으로 출발해 주세요.'
+          : `${dayWordOf(booking.slot, at)} ${formatArriveBy(booking.slot)}까지 병원에 오시면 됩니다.`}
       </p>
       <BookingDetails {...booking} />
       <div className="mt-8">
