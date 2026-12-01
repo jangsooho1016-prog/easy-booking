@@ -175,7 +175,14 @@ export function VoiceAnswer({ onHeard }: VoiceAnswerProps) {
   // 문장이 생기거나 길어져도 버튼 자리는 움직이지 않는다.
   return (
     <div>
-      <p role="status" className={statusText ? 'mb-2 text-body font-bold text-ink' : 'sr-only'}>
+      <p
+        role="status"
+        className={
+          statusText
+            ? 'mb-2 rounded-button bg-primary-soft px-3.5 py-2 text-body font-bold text-primary'
+            : 'sr-only'
+        }
+      >
         {statusText}
       </p>
       {supported && (
@@ -184,17 +191,17 @@ export function VoiceAnswer({ onHeard }: VoiceAnswerProps) {
           aria-pressed={active}
           onClick={active ? stop : start}
           className={
-            'flex w-full min-h-button items-center justify-center gap-2 rounded-button px-5 py-3 ' +
-            'border-[3px] text-button font-semibold ' +
+            'flex min-h-button w-full items-center justify-center gap-2 rounded-button px-5 py-3 ' +
+            'text-button font-semibold transition-[background-color,border-color,transform] duration-150 active:scale-[0.99] ' +
             (active
-              ? 'border-primary bg-primary text-surface active:bg-primary-pressed'
-              : 'border-ink-muted bg-surface text-ink active:bg-canvas')
+              ? 'bg-primary text-surface shadow-primary active:bg-primary-pressed'
+              : 'border-[1.5px] border-primary/40 bg-primary-soft text-primary active:bg-border/50')
           }
         >
           {active ? (
             <span aria-hidden="true" className="inline-block size-[0.65em] shrink-0 rounded-full bg-surface" />
           ) : (
-            <svg viewBox="0 0 24 24" className="size-[1.2em] shrink-0" aria-hidden="true" fill="currentColor">
+            <svg viewBox="0 0 24 24" className="size-[1.15em] shrink-0" aria-hidden="true" fill="currentColor">
               <path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm7-4a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21a1 1 0 1 0 2 0v-3.08A7 7 0 0 0 19 11Z" />
             </svg>
           )}

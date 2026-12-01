@@ -65,6 +65,11 @@ export function StartPage() {
   if (draft.started && !leaving) {
     return (
       <ScreenLayout
+        eyebrow={
+          <span className="inline-flex items-center rounded-full bg-primary-soft px-3.5 py-1 text-body font-bold text-primary">
+            예약 진행 중
+          </span>
+        }
         question="하시던 예약이 있어요. 정말 나가시겠어요?"
         help={`나가도 고른 내용은 그대로 남아 있어요. ${progressSummary(draft, bookings)}`}
       >
@@ -82,6 +87,17 @@ export function StartPage() {
   const day = dayInfo()
   return (
     <ScreenLayout
+      eyebrow={
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3.5 py-1 text-body font-bold text-primary">
+          <svg viewBox="0 0 24 24" className="size-[1em] shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="3" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          {day.word} · {day.label}
+        </span>
+      }
       question={
         day.isTomorrow
           ? '오늘 진료는 끝났어요. 내일 가장 빠른 시간으로 예약할까요?'
@@ -90,9 +106,13 @@ export function StartPage() {
       help={
         day.isTomorrow
           ? `내일은 ${day.label}이에요. 오후 5시 20분 이후에는 내일 예약으로 도와드려요.`
-          : `오늘은 ${day.label}이에요.`
+          : '질문을 하나씩 보며 천천히 고르실 수 있어요.'
       }
-      note="연습용 앱이에요. 실제 병원에는 예약되지 않아요."
+      note={
+        <p className="rounded-button bg-surface-subtle px-4 py-3 text-body text-ink-muted">
+          연습용 앱이에요. 실제 병원에는 예약되지 않아요.
+        </p>
+      }
     >
       <ButtonStack>
         <BigButton onClick={startOver}>{day.isTomorrow ? '내일 예약 시작하기' : '예약 시작하기'}</BigButton>

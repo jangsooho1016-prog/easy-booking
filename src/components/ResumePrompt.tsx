@@ -39,7 +39,15 @@ export function ResumePrompt({
   extra?: ReactNode
 }) {
   return (
-    <ScreenLayout question="하시던 예약이 있어요. 이어서 할까요?" help={progressSummary(draft, booked)}>
+    <ScreenLayout
+      eyebrow={
+        <span className="inline-flex items-center rounded-full bg-primary-soft px-3.5 py-1 text-body font-bold text-primary">
+          이전 예약 이어하기
+        </span>
+      }
+      question="하시던 예약이 있어요. 이어서 할까요?"
+      help={progressSummary(draft, booked)}
+    >
       <ButtonStack>
         <BigButton onClick={onContinue}>이어서 할게요</BigButton>
         <BigButton variant="secondary" onClick={onRestart}>

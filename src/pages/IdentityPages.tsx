@@ -16,9 +16,13 @@ const BIRTH_LENGTH = 6
 /** 연습용 안내 (FR-19): 본인 확인 화면마다 항상 보여 준다 */
 function PracticeNote({ showAnswer = false }: { showAnswer?: boolean }) {
   return (
-    <div className="rounded-button border-[3px] border-line px-4 py-3">
-      <p>연습용 화면입니다. 실제 개인정보를 입력하지 마세요.</p>
-      {showAnswer && <p className="mt-1 font-bold text-ink">연습용 번호: {USER.birth}</p>}
+    <div className="rounded-card border border-border bg-surface px-4 py-3.5 shadow-card">
+      <p className="text-body text-ink-muted">연습용 화면입니다. 실제 개인정보를 입력하지 마세요.</p>
+      {showAnswer && (
+        <p className="mt-2 inline-flex items-center rounded-full bg-primary-soft px-3.5 py-0.5 font-bold text-primary">
+          연습용 번호: {USER.birth}
+        </p>
+      )}
     </div>
   )
 }

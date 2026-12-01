@@ -109,12 +109,23 @@ export function TimeSelectPage() {
       }
       onBack={goBack}
     >
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-7">
         {groups.map((group, gi) => (
           <section key={group.name} aria-labelledby={`slot-group-${gi}`}>
-            <h2 id={`slot-group-${gi}`} className="mb-3 text-button font-bold text-ink">
-              {group.name}
-            </h2>
+            <div className="mb-3 flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="inline-flex size-8 items-center justify-center rounded-full bg-primary-soft text-primary"
+              >
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="12 7 12 12 15 14" />
+                </svg>
+              </span>
+              <h2 id={`slot-group-${gi}`} className="text-button font-bold text-ink">
+                {group.name}
+              </h2>
+            </div>
             <ButtonStack label={`${group.name} 시간`}>
               {group.slots.map((slot) => (
                 <BigButton

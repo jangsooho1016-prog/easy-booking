@@ -5,7 +5,7 @@ export function Avatar({ doctor }: { doctor: Doctor }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-[3.2rem] shrink-0 items-center justify-center rounded-full text-button font-bold text-ink"
+      className="flex size-[3rem] shrink-0 items-center justify-center rounded-full border-2 border-surface text-button font-bold text-ink shadow-card"
       style={{ backgroundColor: doctor.avatarColor }}
     >
       {doctor.name.slice(0, 1)}

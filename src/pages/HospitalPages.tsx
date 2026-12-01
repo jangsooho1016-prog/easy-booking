@@ -64,6 +64,19 @@ export function HospitalChoosePage() {
           <BigButton
             key={h.id}
             variant="secondary"
+            leading={
+              <span
+                aria-hidden="true"
+                className="flex size-[2.8rem] shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"
+              >
+                <svg viewBox="0 0 24 24" className="size-[1.25em]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 21h18" />
+                  <path d="M5 21V7l7-4 7 4v14" />
+                  <path d="M12 9v6" />
+                  <path d="M9 12h6" />
+                </svg>
+              </span>
+            }
             selected={draft.hospitalId === h.id}
             description={`${h.department}, ${h.neighborhood}`}
             onClick={() => choose(h.id)}

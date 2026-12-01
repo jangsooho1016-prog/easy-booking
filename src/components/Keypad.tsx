@@ -35,15 +35,16 @@ export function Keypad({ value, maxLength, onChange }: KeypadProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // 키 너비는 3칸 격자가 정한다 (360px 화면에서도 72px 이상)
+  // 키 너비는 3칸 격자가 정한다 (360px 화면에서도 72px 이상, PRD 4.2)
   const key =
-    'flex min-h-key items-center justify-center rounded-button px-1 font-semibold active:translate-y-px'
-  const digitKey = `${key} border-[3px] border-primary bg-surface text-[1.4rem] text-ink active:bg-canvas`
+    'flex min-h-key items-center justify-center rounded-button px-1.5 font-bold ' +
+    'transition-[background-color,transform,box-shadow] duration-100 active:scale-[0.97]'
+  const digitKey = `${key} border border-border bg-surface text-[1.45rem] text-ink shadow-card active:bg-primary-soft`
   // "하나 지우기"는 좁은 키 안에 들어가야 하므로 버튼 최소 글씨(22px)와 본문 크기 중 큰 값을 쓴다
-  const editKey = `${key} border-[3px] border-ink-muted bg-canvas text-[max(22px,1rem)] leading-[1.52] text-ink active:bg-surface`
+  const editKey = `${key} border border-border bg-surface-subtle text-[max(22px,1rem)] leading-[1.35] font-semibold text-ink active:bg-border/60`
 
   return (
-    <div role="group" aria-label="숫자 키패드" className="grid grid-cols-3 gap-1.5">
+    <div role="group" aria-label="숫자 키패드" className="grid grid-cols-3 gap-2">
       {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
         <button key={d} type="button" className={digitKey} onClick={() => press(d)}>
           {d}
@@ -64,13 +65,16 @@ export function Keypad({ value, maxLength, onChange }: KeypadProps) {
 
 /** 누른 숫자를 큰 칸 6개에 하나씩 보여 준다. 가리지 않는다 (FR-17) */
 export function DigitBoxes({ value, length }: { value: string; length: number }) {
+  const announcement = value ? `누른 번호 ${value.split('').join(' ')}` : '아직 누른 번호가 없어요'
+
   return (
     <div
-      className="grid gap-1.5"
+      className="grid gap-2"
       style={{ gridTemplateColumns: `repeat(${length}, minmax(0, 1fr))` }}
-      aria-label={value ? `누른 번호 ${value.split('').join(' ')}` : '아직 누른 번호가 없어요'}
       role="status"
+      aria-live="polite"
     >
+      <span className="sr-only">{announcement}</span>
       {Array.from({ length }, (_, i) => {
         const filled = i < value.length
         const current = i === value.length
@@ -79,9 +83,13 @@ export function DigitBoxes({ value, length }: { value: string; length: number })
             key={i}
             aria-hidden="true"
             className={
-              'flex h-[2.6rem] items-center justify-center rounded-[0.5rem] border-[3px] ' +
-              'text-emphasis font-bold text-ink ' +
-              (current ? 'border-primary' : filled ? 'border-ink-muted' : 'border-line')
+              'flex h-[2.85rem] items-center justify-center rounded-[0.75rem] border-2 ' +
+              'text-emphasis font-bold text-ink shadow-card transition-colors duration-150 ' +
+              (current
+                ? 'border-primary bg-primary-soft'
+                : filled
+                  ? 'border-primary/50 bg-surface'
+                  : 'border-line bg-surface')
             }
           >
             {value[i] ?? ''}

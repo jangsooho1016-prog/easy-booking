@@ -4,14 +4,15 @@ import { FONT_SCALES, useSettings } from '../state/settings'
 import { BigButton } from './BigButton'
 import { ButtonStack } from './ButtonStack'
 
-const toolButton =
-  'flex min-h-button flex-col items-center justify-center rounded-button border-[3px] border-primary px-3 ' +
-  'text-button leading-[1.52] font-semibold active:translate-y-px'
+const toolTile =
+  'flex min-h-button w-full flex-col items-center justify-center gap-1 rounded-button px-2 py-2 text-center ' +
+  'text-button leading-[1.25] font-bold transition-[background-color,transform,box-shadow] duration-100 ' +
+  'active:scale-[0.98]'
 
 /**
- * 화면 우측 상단 도구 (PRD 4.3). 두 버튼 모두 글자 라벨과 지금 상태를 글자로 보여 준다.
- * - 소리로 듣기 (FR-30): 켜면 화면이 바뀔 때마다 질문을 읽는다. 지원하지 않으면 숨긴다.
- * - 글씨 크기 (FR-31): 누르면 바로 아래에 [보통]/[크게]/[아주 크게]가 열린다.
+ * 화면 상단 도구 바 (PRD 4.3).
+ * 2열 대칭 타일로 배치하고 아이콘을 상태 배지 옆에 두어,
+ * 360px 화면과 큰 글씨 설정에서도 "소리로 듣기" / "글씨 크기"가 깔끔하게 정렬된다.
  */
 export function ScreenTools() {
   const { tts, setTts, fontScale, setFontScale } = useSettings()
@@ -19,12 +20,14 @@ export function ScreenTools() {
   const fontButton = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const panelId = useId()
-  const current = FONT_SCALES.find((s) => s.value === fontScale)!
+  const current = FONT_SCALES.find((s) => s.value === fontScale) ?? FONT_SCALES[0]
+  const canSpeak = speechSupported()
 
   // 열리면 고른 것(없으면 첫 선택지)으로 초점을 옮기고, Esc로 닫는다
   useEffect(() => {
     if (!open) return
-    const target = panel.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]') ??
+    const target =
+      panel.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]') ??
       panel.current?.querySelector<HTMLButtonElement>('button')
     target?.focus()
     const onKey = (e: KeyboardEvent) => {
@@ -50,30 +53,75 @@ export function ScreenTools() {
     fontButton.current?.focus()
   }
 
+  const closePanel = () => {
+    setOpen(false)
+    fontButton.current?.focus()
+  }
+
   return (
     <div>
-      <div className="flex flex-wrap justify-end gap-2">
-        {speechSupported() && (
+      <div className={canSpeak ? 'grid grid-cols-2 gap-2' : 'flex justify-end'}>
+        {canSpeak && (
           <button
             type="button"
             onClick={toggleTts}
             aria-pressed={tts}
-            className={`${toolButton} ${tts ? 'bg-primary text-surface' : 'bg-surface text-primary'}`}
+            className={
+              `${toolTile} ` +
+              (tts
+                ? 'bg-primary text-surface shadow-primary'
+                : 'border border-border bg-surface text-ink shadow-card active:bg-surface-subtle')
+            }
           >
-            <span>소리로 듣기</span>
-            <span className="text-body leading-[1.52] font-normal">{tts ? '켜짐' : '꺼짐'}</span>
+            <span className="break-keep">소리로 듣기</span>
+            <span
+              className={
+                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-body leading-[1.3] font-semibold whitespace-nowrap ' +
+                (tts ? 'bg-surface/20 text-surface' : 'bg-surface-subtle text-ink-muted')
+              }
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="size-[0.95em] shrink-0"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                {tts ? (
+                  <>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </>
+                ) : (
+                  <line x1="22" y1="9" x2="16" y2="15" />
+                )}
+              </svg>
+              <span>{tts ? '켜짐' : '꺼짐'}</span>
+            </span>
           </button>
         )}
+
         <button
           ref={fontButton}
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls={panelId}
-          className={`${toolButton} bg-surface text-primary`}
+          className={
+            `${toolTile} ` +
+            (open
+              ? 'border-2 border-primary bg-primary-soft text-primary shadow-card'
+              : 'border border-border bg-surface text-ink shadow-card active:bg-surface-subtle')
+          }
         >
-          <span>글씨 크기</span>
-          <span className="text-body leading-[1.52] font-normal">{current.label}</span>
+          <span className="break-keep">글씨 크기</span>
+          <span className="inline-flex max-w-full items-center justify-center rounded-full bg-primary-soft px-2 py-0.5 text-body leading-[1.3] font-semibold whitespace-nowrap text-primary">
+            {current.label}
+          </span>
         </button>
       </div>
 
@@ -81,9 +129,13 @@ export function ScreenTools() {
         <div
           ref={panel}
           id={panelId}
-          className="mt-3 rounded-button border-[3px] border-primary bg-surface p-4"
+          role="region"
+          aria-label="글씨 크기 선택"
+          className="mt-3 rounded-card border border-border bg-surface p-4 shadow-card"
         >
-          <p className="mb-3 text-body font-bold text-ink">글씨 크기를 골라 주세요.</p>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="text-body font-bold text-ink">글씨 크기를 골라 주세요.</p>
+          </div>
           <ButtonStack label="글씨 크기" instant>
             {FONT_SCALES.map((s) => (
               <BigButton
@@ -95,6 +147,9 @@ export function ScreenTools() {
                 {s.label}
               </BigButton>
             ))}
+            <BigButton variant="secondary" onClick={closePanel}>
+              닫기
+            </BigButton>
           </ButtonStack>
         </div>
       )}

@@ -39,7 +39,16 @@ export function MyBookingsPage() {
       : undefined
 
   return (
-    <ScreenLayout question={question} help={help} onBack={goBack}>
+    <ScreenLayout
+      eyebrow={
+        <span className="inline-flex items-center rounded-full bg-primary-soft px-3.5 py-1 text-body font-bold text-primary">
+          내 예약
+        </span>
+      }
+      question={question}
+      help={help}
+      onBack={goBack}
+    >
       <div className="flex flex-col gap-8">
         {list.map((b) => {
           const label = bookingName(b.slot, b.hospitalId)

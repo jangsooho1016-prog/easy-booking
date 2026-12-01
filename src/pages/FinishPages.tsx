@@ -74,25 +74,48 @@ export function DonePage() {
     <ScreenLayout
       question={
         <span className="flex flex-col items-start gap-4">
-          <svg
-            viewBox="0 0 64 64"
-            className="size-[4rem]"
+          <span
             aria-hidden="true"
+            className="inline-flex size-[4.4rem] items-center justify-center rounded-full bg-primary-soft p-2"
           >
-            <circle cx="32" cy="32" r="32" fill="var(--color-primary)" />
-            <path d="M18 33l9 9 19-20" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+            <svg viewBox="0 0 64 64" className="size-full">
+              <circle cx="32" cy="32" r="32" fill="var(--color-primary)" />
+              <path
+                d="M19 33l9 9 18-19"
+                fill="none"
+                stroke="#fff"
+                strokeWidth="6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
           예약이 끝났어요.
         </span>
       }
     >
-      <p className="mb-6 text-button font-bold text-primary">
-        {arriveAlreadyPassed
-          ? '진료 시간이 곧 시작돼요. 지금 바로 병원으로 출발해 주세요.'
-          : `${dayWordOf(booking.slot, at)} ${formatArriveBy(booking.slot)}까지 병원에 오시면 됩니다.`}
-      </p>
+      <div className="mb-5 flex items-start gap-3 rounded-card border border-primary/25 bg-primary-soft px-4 py-4">
+        <svg
+          viewBox="0 0 24 24"
+          className="mt-1 size-[1.25em] shrink-0 text-primary"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+        <p className="text-button font-bold text-primary">
+          {arriveAlreadyPassed
+            ? '진료 시간이 곧 시작돼요. 지금 바로 병원으로 출발해 주세요.'
+            : `${dayWordOf(booking.slot, at)} ${formatArriveBy(booking.slot)}까지 병원에 오시면 됩니다.`}
+        </p>
+      </div>
       <BookingDetails {...booking} />
-      <div className="mt-8">
+      <div className="mt-7">
         <ButtonStack>
           <BigButton onClick={() => navigate('/my')}>내 예약 보기</BigButton>
           <BigButton variant="secondary" onClick={() => navigate('/')}>
@@ -104,12 +127,12 @@ export function DonePage() {
       {measured && (
         <section
           aria-labelledby="measure-title"
-          className="mt-8 rounded-button border-[3px] border-line px-4 py-3 text-body text-ink"
+          className="mt-7 rounded-card border border-border bg-surface px-5 py-4 text-body text-ink shadow-card"
         >
-          <h2 id="measure-title" className="font-bold">
+          <h2 id="measure-title" className="font-bold text-primary">
             측정 결과
           </h2>
-          <ul className="mt-1">
+          <ul className="mt-2 flex flex-col gap-1">
             <li>걸린 시간: {measured.seconds}초</li>
             <li>본인 확인 오입력: {measured.birthErrors}번</li>
             <li>"이전으로" 사용: {measured.backs}번</li>

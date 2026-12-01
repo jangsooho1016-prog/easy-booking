@@ -8,6 +8,8 @@ import { ScreenTools } from './ScreenTools'
 type ScreenLayoutProps = {
   /** 진행 안내 단계. 시작·완료처럼 단계 밖 화면에서는 생략한다 */
   stage?: Stage
+  /** 질문 위에 작게 띄우는 문맥 배지 (예: 오늘 날짜, 단계 안내 등) */
+  eyebrow?: ReactNode
   /** 화면에 하나뿐인 질문 문장 */
   question: ReactNode
   /** 필요할 때만 쓰는 보조 설명 한 줄 */
@@ -26,11 +28,10 @@ type ScreenLayoutProps = {
 }
 
 /**
- * 모든 화면의 공통 틀 (PRD 4.3).
- * 위: 도구(소리로 듣기·글씨 크기) → 진행 안내 / 가운데: 질문 + 보조 설명 / 아래: 버튼
- * 맨 아래 고정: (말로 대답할 수 있는 화면이면) "말로 대답하기" → "← 이전으로"
+ * 모든 쉬운 모드 화면의 공통 틀 (PRD 4.3).
+ * 부드러운 미스트 바탕(bg-canvas) 위에 순백 카드(bg-surface)가 자연스럽게 떠 보이는 구조.
  */
-export function ScreenLayout({ stage, question, help, children, note, voice, onBack }: ScreenLayoutProps) {
+export function ScreenLayout({ stage, eyebrow, question, help, children, note, voice, onBack }: ScreenLayoutProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const location = useLocation()
   const { say } = useSettings()
@@ -44,52 +45,58 @@ export function ScreenLayout({ stage, question, help, children, note, voice, onB
     headingRef.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
     const text = headingRef.current?.textContent ?? ''
-    // 브라우저 탭·화면 읽기 프로그램에도 지금 질문이 보이게 한다
     document.title = text ? `${text} - 쉬운예약` : '쉬운예약'
     sayRef.current(text)
   }, [location.key])
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-surface">
-      <header className="px-gutter pt-2.5">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-canvas shadow-shell">
+      <header className="px-gutter pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
         <ScreenTools />
         {stage && (
-          <div className="mt-2">
+          <div className="mt-3">
             <Progress stage={stage} />
           </div>
         )}
       </header>
 
       <main className="flex flex-1 flex-col px-gutter pt-3 pb-8">
+        {eyebrow && <div className="mb-2">{eyebrow}</div>}
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="text-question font-bold text-ink focus:outline-none"
+          className="text-question font-bold tracking-[-0.02em] text-ink focus:outline-none"
         >
           {question}
         </h1>
-        {help && <div className="mt-2 text-body text-ink-muted">{help}</div>}
-        {children && <div className="mt-4">{children}</div>}
+        {help && <div className="mt-2.5 text-body text-ink-muted">{help}</div>}
+        {children && <div className="mt-5">{children}</div>}
         {note && <div className="mt-auto pt-8 text-body text-ink-muted">{note}</div>}
       </main>
 
-      {onBack && (
-        <footer className="sticky bottom-0 flex flex-col gap-button-gap border-t-2 border-canvas bg-surface px-gutter pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      {(voice || onBack) && (
+        <footer className="sticky bottom-0 z-10 flex flex-col gap-2.5 border-t border-border bg-surface/95 px-gutter pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-dock backdrop-blur-md">
           {voice}
-          <button
-            type="button"
-            onClick={() => {
-              countBack() // 측정 모드 (FR-34)
-              onBack()
-            }}
-            className={
-              'flex w-full min-h-button items-center justify-center gap-2 rounded-button ' +
-              'border-[3px] border-ink-muted bg-surface text-button font-semibold text-ink ' +
-              'active:bg-canvas'
-            }
-          >
-            <span aria-hidden="true">←</span> 이전으로
-          </button>
+          {onBack && (
+            <button
+              type="button"
+              onClick={() => {
+                countBack() // 측정 모드 (FR-34)
+                onBack()
+              }}
+              className={
+                'flex min-h-button w-full items-center justify-center gap-2 rounded-button ' +
+                'border border-border bg-surface-subtle px-5 py-3 text-button font-semibold text-ink ' +
+                'transition-[background-color,transform] duration-100 active:scale-[0.99] active:bg-border/60'
+              }
+            >
+              <svg viewBox="0 0 24 24" className="size-[1.1em] shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M19 12H5" />
+                <path d="m12 19-7-7 7-7" />
+              </svg>
+              이전으로
+            </button>
+          )}
         </footer>
       )}
     </div>

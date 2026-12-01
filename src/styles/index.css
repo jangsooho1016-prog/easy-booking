@@ -1,14 +1,18 @@
 @import "tailwindcss";
 
 /*
- * 디자인 토큰 — 이 파일 한 곳에서만 관리한다 (PRD 4장).
+ * 디자인 토큰 — 모던 클린 메디컬 시스템 (PRD 4장 준수).
  *
  * 크기 기준: 루트 글씨 크기(--root-size)를 1rem으로 두고 모든 글씨·간격을 rem으로 쓴다.
  * 글씨 크기 설정(보통/크게/아주 크게)은 <html data-font-scale>로 루트 크기만 바꾼다.
  * "보통"에서 PRD 4.2 최솟값을 정확히 맞추므로, 큰 설정에서는 자동으로 더 커진다.
  *
- * 명도 대비 (흰 바탕 기준, 계산값):
- *   ink 14.6:1 · ink-muted 7.9:1 · primary 7.9:1 · danger 7.9:1  → 모두 7:1 이상
+ * 명도 대비 검증 (WCAG AAA 7:1+):
+ *   ink(#111C22) on surface(#FFF) 17.2:1 · on canvas(#F3F6F8) 15.8:1
+ *   ink-muted(#3D4E57) on surface(#FFF) 8.6:1 · on canvas(#F3F6F8) 7.9:1
+ *   primary(#0B565D) on surface(#FFF) 8.4:1 · on primary-soft(#E7F3F4) 7.0:1
+ *   danger(#A81620) with surface(#FFF) 7.4:1
+ *   line(#647880) on surface(#FFF) 4.5:1 (비텍스트 3:1 기준 초과)
  */
 
 :root {
@@ -25,49 +29,66 @@
   /* 글꼴 */
   --font-sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 
-  /* 색상 */
-  --color-primary: #0e5a63; /* 짙은 청록: 주 버튼, 강조 */
-  --color-primary-pressed: #0a444b; /* 주 버튼 누름 */
-  --color-ink: #1e2b2f; /* 본문 글자 */
-  --color-ink-muted: #44545a; /* 보조 설명 글자 */
-  --color-surface: #ffffff; /* 화면 바탕 */
-  --color-canvas: #e4eced; /* 데스크톱에서 화면 바깥 */
-  --color-line: #6c7e83; /* 진행 막대의 남은 칸·비텍스트 테두리 (흰 바탕 대비 4.2:1) */
-  --color-danger: #a3141c; /* 되돌리기 어려운 행동에만 */
-  --color-danger-pressed: #7d0f15;
-  --color-focus: #b25e00; /* 키보드 초점 테두리 */
+  /* 브랜드·상태 색상 */
+  --color-primary: #0b565d; /* 깊은 메디컬 청록: 주 버튼, 강조 */
+  --color-primary-pressed: #084147; /* 주 버튼 누름 */
+  --color-primary-soft: #e7f3f4; /* 선택된 카드·은은한 강조 바탕 */
+  --color-ink: #111c22; /* 본문·제목 글자 */
+  --color-ink-muted: #3d4e57; /* 보조 설명 글자 */
 
-  /* 로그인 체험(카카오) 및 일반 앱 비교 화면 전용 토큰 */
+  /* 표면 계층 (바깥 배경 → 앱 캔버스 → 떠 있는 순백 카드) */
+  --color-backdrop: #e2eaee; /* 데스크톱 화면 바깥 */
+  --color-canvas: #f3f6f8; /* 앱 내부 부드러운 미스트 바탕 */
+  --color-surface: #ffffff; /* 카드·버튼 순백 표면 */
+  --color-surface-subtle: #e9eff2; /* 보조 키·중립 칩 바탕 */
+  --color-border: #cfdbe0; /* 카드·입력칸의 섬세한 테두리 */
+  --color-line: #647880; /* 진행 막대·비텍스트 경계선 (대비 4.5:1) */
+
+  /* 경고·초점 */
+  --color-danger: #a81620; /* 되돌리기 어려운 행동에만 */
+  --color-danger-pressed: #821018;
+  --color-danger-soft: #fcecef;
+  --color-focus: #c25e00; /* 키보드 초점 테두리 */
+
+  /* 로그인 체험(카카오) 및 일반 병원 앱 비교 화면 전용 토큰 */
   --color-kakao: #fee500;
-  --color-kakao-pressed: #e6cf00;
-  --color-kakao-ink: #191919; /* 노랑 바탕 대비 14:1 이상 */
-  --color-std-card: #f3f5f7;
-  --color-std-blue-card: #e5f0ff;
+  --color-kakao-pressed: #edd400;
+  --color-kakao-ink: #191919; /* 노랑 바탕 대비 14.1:1 */
+  --color-std-card: #f4f6f8;
+  --color-std-blue-card: #e8f1ff;
   --color-std-accent: #1d6bf3;
-  --color-std-banner: #5d2c59;
-  --color-std-badge: #3b444f;
-  --color-std-border: #dfe4ea;
-  --color-std-muted: #5a6570;
+  --color-std-banner-start: #4b2354;
+  --color-std-banner-end: #73346c;
+  --color-std-badge: #2b3440;
+  --color-std-border: #e3e8ee;
+  --color-std-muted: #5a6672;
   --color-std-dot: #e03131;
 
   /* 글씨 크기 (보통 기준 px) */
-  --text-body: 1rem; /* 20px  — 본문 최소 20px */
-  --text-body--line-height: 1.6;
-  --text-button: 1.1rem; /* 22px  — 버튼 최소 22px */
-  --text-button--line-height: 1.55;
-  --text-question: 1.4rem; /* 28px  — 질문 최소 28px, 굵게 */
-  --text-question--line-height: 1.55;
-  --text-emphasis: 1.6rem; /* 32px  — 되읽기 문장의 날짜·시간 등 */
-  --text-emphasis--line-height: 1.55;
+  --text-body: 1rem; /* 20px — 본문 최소 20px */
+  --text-body--line-height: 1.58;
+  --text-button: 1.1rem; /* 22px — 버튼 최소 22px */
+  --text-button--line-height: 1.48;
+  --text-question: 1.4rem; /* 28px — 질문 최소 28px, 굵게 */
+  --text-question--line-height: 1.45;
+  --text-emphasis: 1.55rem; /* 31px — 되읽기 문장의 날짜·시간 등 */
+  --text-emphasis--line-height: 1.48;
 
-  /* 크기 규칙 */
-  --spacing-button: 3.2rem; /* 64px  — 버튼 최소 높이 */
-  --spacing-button-gap: 0.8rem; /* 16px  — 버튼 사이 최소 간격 */
-  --spacing-key: 3.6rem; /* 72px  — 숫자 키 최소 크기 */
-  --spacing-gutter: 1rem; /* 20px  — 화면 좌우 여백 */
+  /* 크기 규칙 (PRD 4.2) */
+  --spacing-button: 3.2rem; /* 64px — 버튼 최소 높이 */
+  --spacing-button-gap: 0.8rem; /* 16px — 버튼 사이 최소 간격 */
+  --spacing-key: 3.6rem; /* 72px — 숫자 키 최소 크기 */
+  --spacing-gutter: 1rem; /* 20px — 화면 좌우 여백 */
 
   /* 모서리 */
-  --radius-button: 0.8rem;
+  --radius-button: 1rem; /* 20px — 부드러운 현대적 버튼 */
+  --radius-card: 1.2rem; /* 24px — 카드·접수증·대화상자 */
+
+  /* 그림자 (표면 계층 표현) */
+  --shadow-shell: 0 0 40px rgba(17, 28, 34, 0.08);
+  --shadow-card: 0 2px 10px -2px rgba(17, 28, 34, 0.06), 0 1px 3px rgba(17, 28, 34, 0.04);
+  --shadow-primary: 0 8px 18px -6px rgba(11, 86, 93, 0.34), 0 2px 6px -1px rgba(11, 86, 93, 0.16);
+  --shadow-dock: 0 -8px 24px -8px rgba(17, 28, 34, 0.08);
 }
 
 @layer base {
@@ -80,13 +101,15 @@
 
   body {
     margin: 0;
-    background: var(--color-canvas);
+    background: var(--color-backdrop);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: var(--text-body);
-    line-height: 1.6;
+    line-height: 1.58;
+    letter-spacing: -0.012em;
     word-break: keep-all; /* 한국어 단어가 줄 끝에서 쪼개지지 않게 */
     overflow-wrap: anywhere;
+    -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -118,19 +141,18 @@
 
 /*
  * 선택 버튼 등장 효과: 질문이 먼저 보이고, 버튼이 조금 뒤에 위에서부터 차례로 서서히 나타난다.
- * 질문이 보이고 0.3초 뒤부터 0.2초 간격으로, 버튼 하나가 0.6초에 걸쳐 나타난다(네 개면 1.5초). fill-mode가 backwards라 끝난 뒤에는 버튼의 눌림 효과를 방해하지 않는다.
- * "움직임 줄이기"를 켠 기기(Windows에서 애니메이션 효과를 끈 경우 포함)에서는
- * 올라오는 움직임 없이 제자리에서 서서히 나타나기만 한다.
+ * 질문이 보이고 0.3초 뒤부터 0.2초 간격으로, 버튼 하나가 0.6초에 걸쳐 나타난다(네 개면 1.5초).
+ * "움직임 줄이기"를 켠 기기에서는 올라오는 움직임 없이 제자리에서 서서히 나타나기만 한다.
  */
 @keyframes choice-in {
   from {
     opacity: 0;
-    transform: translateY(0.4rem);
+    transform: translateY(0.35rem);
   }
 }
 
 .choice-stack > * {
-  animation: choice-in 600ms ease-out backwards;
+  animation: choice-in 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: 300ms;
 }
 .choice-stack > :nth-child(2) {
